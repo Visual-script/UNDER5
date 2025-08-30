@@ -1,0 +1,140 @@
+--[[ 
+🔁 SERVER-SIDE SETUP REQUIRED:
+Put this ServerScript into ServerScriptService to handle kicks:
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+
+-- Ensure the event exists
+local kickEvent = ReplicatedStorage:FindFirstChild("AltKickEvent")
+if not kickEvent then
+    kickEvent = Instance.new("RemoteEvent")
+    kickEvent.Name = "AltKickEvent"
+    kickEvent.Parent = ReplicatedStorage
+end
+
+-- List of known alt accounts (by UserId)
+local knownAltUserIds = {
+    [123456789] = true,
+    [987654321] = true,
+}
+
+kickEvent.OnServerEvent:Connect(function(sender, targetName)
+    local targetPlayer = Players:FindFirstChild(targetName)
+    if targetPlayer and knownAltUserIds[targetPlayer.UserId] then
+        targetPlayer:Kick("Alt detected! Please refrain using alternative accounts. (Error Code: 267)")
+    end
+end)
+]]
+
+-- CLIENT GUI + REMOTEEVENT COMMUNICATION
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local player = Players.LocalPlayer
+
+-- Ensure RemoteEvent exists
+local kickEvent = ReplicatedStorage:FindFirstChild("AltKickEvent")
+if not kickEvent then
+    kickEvent = Instance.new("RemoteEvent")
+    kickEvent.Name = "AltKickEvent"
+    kickEvent.Parent = ReplicatedStorage
+end
+
+-- GUI SETUP
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "MakuScriptsGui"
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 300, 0, 180)
+frame.Position = UDim2.new(0.5, -150, 0.5, -90)
+frame.BackgroundColor3 = Color3.fromRGB(50, 0, 0)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Parent = screenGui
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 40)
+title.BackgroundColor3 = Color3.fromRGB(120, 0, 0)
+title.Text = "MakuScripts"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextScaled = true
+title.Parent = frame
+
+local nameBox = Instance.new("TextBox")
+nameBox.Size = UDim2.new(1, -20, 0, 30)
+nameBox.Position = UDim2.new(0, 10, 0, 50)
+nameBox.BackgroundColor3 = Color3.fromRGB(80, 0, 0)
+nameBox.Text = "Type player name..."
+nameBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+nameBox.TextScaled = true
+nameBox.ClearTextOnFocus = true
+nameBox.Parent = frame
+
+local playerLabel = Instance.new("TextLabel")
+playerLabel.Size = UDim2.new(1, -20, 0, 30)
+playerLabel.Position = UDim2.new(0, 10, 0, 85)
+playerLabel.BackgroundColor3 = Color3.fromRGB(100, 0, 0)
+playerLabel.Text = "Player: (none)"
+playerLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+playerLabel.TextScaled = true
+playerLabel.Parent = frame
+
+local freezeBtn = Instance.new("TextButton")
+freezeBtn.Size = UDim2.new(1, -20, 0, 40)
+freezeBtn.Position = UDim2.new(0, 10, 0, 125)
+freezeBtn.BackgroundColor3 = Color3.fromRGB(150, 0, 0)
+freezeBtn.Text = "Kick If Alt"
+freezeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+freezeBtn.TextScaled = true
+freezeBtn.Parent = frame
+
+freezeBtn.MouseButton1Click:Connect(function()
+	local typedName = nameBox.Text
+	playerLabel.Text = "Player: " .. (typedName ~= "" and typedName or "(none)")
+
+	if typedName ~= "" then
+		kickEvent:FireServer(typedName)
+	else
+		warn("No player name entered.")
+	end
+end)
+
+-- DRAGGABLE LOGIC
+local dragging, dragInput, dragStart, startPos
+
+local function update(input)
+	local delta = input.Position - dragStart
+	frame.Position = UDim2.new(
+		startPos.X.Scale, startPos.X.Offset + delta.X,
+		startPos.Y.Scale, startPos.Y.Offset + delta.Y
+	)
+end
+
+frame.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = frame.Position
+
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+frame.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if input == dragInput and dragging then
+		update(input)
+	end
+end)
